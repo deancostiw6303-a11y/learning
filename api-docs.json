@@ -1,0 +1,2472 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Java Learning Platform API",
+    "description": "Java学习平台后端接口文档\n\n## 架构说明\n- 网关端口：8000\n- 认证服务：8001\n- 课程服务：8002\n- 订单服务：8003\n- 用户服务：8004\n\n## 认证方式\n大部分接口需要在请求头中携带 `Authorization: Bearer <token>`。\n网关会自动解析JWT并将用户ID注入到 `X-User-Id` 请求头传递给下游服务。\n\n## 公开接口（无需Token）\n- 登录、注册、发送验证码、重置密码\n- 课程列表、课程详情、推荐课程\n- 可用优惠券列表",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Java Learning Platform"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "API网关（推荐）"
+    },
+    {
+      "url": "http://localhost:8001",
+      "description": "认证服务（直连）"
+    },
+    {
+      "url": "http://localhost:8002",
+      "description": "课程服务（直连）"
+    },
+    {
+      "url": "http://localhost:8003",
+      "description": "订单服务（直连）"
+    },
+    {
+      "url": "http://localhost:8004",
+      "description": "用户服务（直连）"
+    }
+  ],
+  "tags": [
+    {
+      "name": "认证模块",
+      "description": "用户登录、注册、验证码等认证相关接口"
+    },
+    {
+      "name": "课程模块",
+      "description": "课程列表、详情、章节、评论等接口"
+    },
+    {
+      "name": "学习模块",
+      "description": "学习进度、视频播放、完课等接口"
+    },
+    {
+      "name": "订单模块",
+      "description": "订单创建、查询、支付、取消等接口"
+    },
+    {
+      "name": "用户模块",
+      "description": "用户资料、我的课程等接口"
+    },
+    {
+      "name": "积分模块",
+      "description": "积分中心、签到、积分记录等接口"
+    },
+    {
+      "name": "优惠券模块",
+      "description": "优惠券列表、领取、我的优惠券等接口"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT Token，通过登录接口获取"
+      }
+    },
+    "schemas": {
+      "R": {
+        "type": "object",
+        "description": "统一响应包装",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "description": "状态码：200=成功，400=参数错误，401=未认证，403=无权限，404=不存在，500=服务器错误",
+            "example": 200
+          },
+          "message": {
+            "type": "string",
+            "description": "响应消息",
+            "example": "success"
+          },
+          "data": {
+            "description": "响应数据"
+          }
+        },
+        "required": ["code", "message"]
+      },
+      "PageResult": {
+        "type": "object",
+        "description": "分页结果",
+        "properties": {
+          "list": {
+            "type": "array",
+            "description": "数据列表",
+            "items": {}
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "总记录数",
+            "example": 100
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64",
+            "description": "当前页码",
+            "example": 1
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "每页大小",
+            "example": 10
+          }
+        }
+      },
+      "LoginDTO": {
+        "type": "object",
+        "description": "密码登录请求体",
+        "properties": {
+          "account": {
+            "type": "string",
+            "description": "账号（用户名或手机号）",
+            "example": "testuser"
+          },
+          "password": {
+            "type": "string",
+            "description": "密码",
+            "example": "12345678"
+          }
+        },
+        "required": ["account", "password"]
+      },
+      "SmsLoginDTO": {
+        "type": "object",
+        "description": "短信验证码登录请求体",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "手机号",
+            "example": "13800138000"
+          },
+          "code": {
+            "type": "string",
+            "description": "验证码",
+            "example": "123456"
+          }
+        },
+        "required": ["phone", "code"]
+      },
+      "RegisterDTO": {
+        "type": "object",
+        "description": "用户注册请求体",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "用户名，4-20个字符",
+            "example": "newuser",
+            "minLength": 4,
+            "maxLength": 20
+          },
+          "phone": {
+            "type": "string",
+            "description": "手机号",
+            "example": "13800138000"
+          },
+          "code": {
+            "type": "string",
+            "description": "短信验证码",
+            "example": "123456"
+          },
+          "password": {
+            "type": "string",
+            "description": "密码，8-20个字符",
+            "example": "12345678",
+            "minLength": 8,
+            "maxLength": 20
+          }
+        },
+        "required": ["username", "phone", "code", "password"]
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "description": "重置密码请求体",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "description": "手机号",
+            "example": "13800138000"
+          },
+          "code": {
+            "type": "string",
+            "description": "短信验证码",
+            "example": "123456"
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "新密码",
+            "example": "newpassword123"
+          }
+        },
+        "required": ["phone", "code", "newPassword"]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "description": "登录成功响应",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "JWT访问令牌",
+            "example": "eyJhbGciOiJIUzI1NiJ9..."
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "刷新令牌",
+            "example": "eyJhbGciOiJIUzI1NiJ9..."
+          },
+          "user": {
+            "type": "object",
+            "description": "用户基本信息",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "example": 1
+              },
+              "username": {
+                "type": "string",
+                "example": "testuser"
+              },
+              "phone": {
+                "type": "string",
+                "description": "脱敏手机号",
+                "example": "138****8000"
+              },
+              "avatar": {
+                "type": "string",
+                "example": "https://example.com/avatar.jpg"
+              },
+              "role": {
+                "type": "string",
+                "example": "user"
+              }
+            }
+          }
+        }
+      },
+      "UserDTO": {
+        "type": "object",
+        "description": "用户信息DTO",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "username": {
+            "type": "string",
+            "example": "testuser"
+          },
+          "phone": {
+            "type": "string",
+            "example": "13800138000"
+          },
+          "email": {
+            "type": "string",
+            "example": "test@example.com"
+          },
+          "avatar": {
+            "type": "string",
+            "example": "https://example.com/avatar.jpg"
+          },
+          "role": {
+            "type": "string",
+            "example": "user"
+          },
+          "status": {
+            "type": "string",
+            "example": "active"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-01-01T00:00:00"
+          }
+        }
+      },
+      "Course": {
+        "type": "object",
+        "description": "课程信息",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "title": {
+            "type": "string",
+            "example": "Java基础入门"
+          },
+          "cover": {
+            "type": "string",
+            "example": "https://example.com/cover.jpg"
+          },
+          "description": {
+            "type": "string",
+            "example": "从零开始学习Java编程"
+          },
+          "category": {
+            "type": "string",
+            "example": "Java"
+          },
+          "level": {
+            "type": "string",
+            "description": "难度：beginner/intermediate/advanced",
+            "example": "beginner"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "example": 99.00
+          },
+          "originalPrice": {
+            "type": "number",
+            "format": "double",
+            "example": 199.00
+          },
+          "lessons": {
+            "type": "integer",
+            "description": "课时数",
+            "example": 30
+          },
+          "hours": {
+            "type": "integer",
+            "description": "总学时",
+            "example": 20
+          },
+          "rating": {
+            "type": "number",
+            "format": "double",
+            "description": "评分",
+            "example": 4.8
+          },
+          "studentCount": {
+            "type": "integer",
+            "description": "学生人数",
+            "example": 1200
+          },
+          "teacherId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 100
+          },
+          "status": {
+            "type": "string",
+            "example": "published"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Chapter": {
+        "type": "object",
+        "description": "章节信息",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "courseId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "title": {
+            "type": "string",
+            "example": "第一章 Java概述"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "example": 1
+          },
+          "lessons": {
+            "type": "array",
+            "description": "课时列表",
+            "items": {
+              "$ref": "#/components/schemas/Lesson"
+            }
+          }
+        }
+      },
+      "Lesson": {
+        "type": "object",
+        "description": "课时信息",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "chapterId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "title": {
+            "type": "string",
+            "example": "1.1 什么是Java"
+          },
+          "duration": {
+            "type": "integer",
+            "description": "时长（秒）",
+            "example": 600
+          },
+          "sortOrder": {
+            "type": "integer",
+            "example": 1
+          },
+          "isFree": {
+            "type": "boolean",
+            "description": "是否免费试看",
+            "example": true
+          },
+          "videoUrl": {
+            "type": "string",
+            "example": "https://example.com/video1.mp4"
+          },
+          "completed": {
+            "type": "boolean",
+            "description": "当前用户是否已完成（需登录）",
+            "example": false
+          },
+          "position": {
+            "type": "integer",
+            "description": "当前用户播放进度（秒，需登录）",
+            "example": 120
+          }
+        }
+      },
+      "Review": {
+        "type": "object",
+        "description": "课程评论",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "courseId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "rating": {
+            "type": "integer",
+            "description": "评分 1-5",
+            "example": 5
+          },
+          "content": {
+            "type": "string",
+            "example": "非常好的课程！"
+          },
+          "username": {
+            "type": "string",
+            "example": "testuser"
+          },
+          "avatar": {
+            "type": "string",
+            "example": "https://example.com/avatar.jpg"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SubmitReviewRequest": {
+        "type": "object",
+        "description": "提交评论请求体",
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "description": "评分 1-5",
+            "example": 5,
+            "minimum": 1,
+            "maximum": 5
+          },
+          "content": {
+            "type": "string",
+            "description": "评论内容",
+            "example": "课程讲得很清楚，受益匪浅！"
+          }
+        },
+        "required": ["rating"]
+      },
+      "ReportProgressRequest": {
+        "type": "object",
+        "description": "上报学习进度请求体",
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "课程ID",
+            "example": 1
+          },
+          "lessonId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "课时ID",
+            "example": 1
+          },
+          "position": {
+            "type": "integer",
+            "description": "当前播放位置（秒）",
+            "example": 120
+          },
+          "duration": {
+            "type": "integer",
+            "description": "视频总时长（秒）",
+            "example": 600
+          }
+        },
+        "required": ["courseId", "lessonId", "position", "duration"]
+      },
+      "CompleteLessonRequest": {
+        "type": "object",
+        "description": "标记课时完成请求体",
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "课程ID",
+            "example": 1
+          },
+          "lessonId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "课时ID",
+            "example": 1
+          }
+        },
+        "required": ["courseId", "lessonId"]
+      },
+      "LearningProgressResponse": {
+        "type": "object",
+        "description": "学习进度响应",
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "totalLessons": {
+            "type": "integer",
+            "description": "总课时数",
+            "example": 30
+          },
+          "completedLessons": {
+            "type": "integer",
+            "description": "已完成课时数",
+            "example": 10
+          },
+          "progress": {
+            "type": "integer",
+            "description": "完成百分比",
+            "example": 33
+          }
+        }
+      },
+      "CreateOrderRequest": {
+        "type": "object",
+        "description": "创建订单请求体",
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "课程ID",
+            "example": 1
+          },
+          "couponId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "优惠券ID（可选）",
+            "example": 1
+          },
+          "payMethod": {
+            "type": "string",
+            "description": "支付方式",
+            "example": "alipay",
+            "enum": ["alipay", "wechat"]
+          }
+        },
+        "required": ["courseId", "payMethod"]
+      },
+      "CreateOrderResponse": {
+        "type": "object",
+        "description": "创建订单响应",
+        "properties": {
+          "orderNo": {
+            "type": "string",
+            "description": "订单编号",
+            "example": "ORD202401011234567890"
+          },
+          "payAmount": {
+            "type": "number",
+            "format": "double",
+            "description": "应付金额",
+            "example": 99.00
+          },
+          "payUrl": {
+            "type": "string",
+            "description": "支付链接（预留）",
+            "example": ""
+          }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "description": "订单信息",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "orderNo": {
+            "type": "string",
+            "example": "ORD202401011234567890"
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "courseId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "courseTitle": {
+            "type": "string",
+            "example": "Java基础入门"
+          },
+          "courseCover": {
+            "type": "string",
+            "example": "https://example.com/cover.jpg"
+          },
+          "couponId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "originalAmount": {
+            "type": "number",
+            "format": "double",
+            "example": 199.00
+          },
+          "discountAmount": {
+            "type": "number",
+            "format": "double",
+            "example": 100.00
+          },
+          "payAmount": {
+            "type": "number",
+            "format": "double",
+            "example": 99.00
+          },
+          "payMethod": {
+            "type": "string",
+            "example": "alipay"
+          },
+          "status": {
+            "type": "string",
+            "description": "订单状态：pending/paid/cancelled/refunded",
+            "example": "pending"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UserProfileResponse": {
+        "type": "object",
+        "description": "用户资料响应",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "username": {
+            "type": "string",
+            "example": "testuser"
+          },
+          "phone": {
+            "type": "string",
+            "description": "脱敏手机号",
+            "example": "138****8000"
+          },
+          "email": {
+            "type": "string",
+            "example": "test@example.com"
+          },
+          "avatar": {
+            "type": "string",
+            "example": "https://example.com/avatar.jpg"
+          },
+          "role": {
+            "type": "string",
+            "example": "user"
+          },
+          "points": {
+            "type": "integer",
+            "description": "积分余额",
+            "example": 500
+          },
+          "courseCount": {
+            "type": "integer",
+            "description": "已购课程数",
+            "example": 3
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "description": "更新资料请求体",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "新用户名（可选）",
+            "example": "newname"
+          },
+          "avatar": {
+            "type": "string",
+            "description": "新头像URL（可选）",
+            "example": "https://example.com/new-avatar.jpg"
+          }
+        }
+      },
+      "UserCourseItem": {
+        "type": "object",
+        "description": "用户课程信息",
+        "properties": {
+          "courseId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "title": {
+            "type": "string",
+            "example": "Java基础入门"
+          },
+          "cover": {
+            "type": "string",
+            "example": "https://example.com/cover.jpg"
+          },
+          "totalLessons": {
+            "type": "integer",
+            "example": 30
+          },
+          "completedLessons": {
+            "type": "integer",
+            "example": 10
+          },
+          "progress": {
+            "type": "integer",
+            "description": "完成百分比",
+            "example": 33
+          },
+          "lastLesson": {
+            "type": "string",
+            "description": "上次学习的课时",
+            "example": "1.3 数据类型"
+          },
+          "lastStudyAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PointsCenterResponse": {
+        "type": "object",
+        "description": "积分中心响应",
+        "properties": {
+          "balance": {
+            "type": "integer",
+            "description": "当前积分余额",
+            "example": 500
+          },
+          "totalEarned": {
+            "type": "integer",
+            "description": "累计获得积分",
+            "example": 800
+          },
+          "totalSpent": {
+            "type": "integer",
+            "description": "累计消费积分",
+            "example": 300
+          },
+          "level": {
+            "type": "string",
+            "description": "积分等级",
+            "example": "gold"
+          },
+          "signedToday": {
+            "type": "boolean",
+            "description": "今日是否已签到",
+            "example": false
+          },
+          "signStreak": {
+            "type": "integer",
+            "description": "连续签到天数",
+            "example": 5
+          }
+        }
+      },
+      "SignInResponse": {
+        "type": "object",
+        "description": "签到响应",
+        "properties": {
+          "earned": {
+            "type": "integer",
+            "description": "本次获得积分",
+            "example": 10
+          },
+          "balance": {
+            "type": "integer",
+            "description": "积分余额",
+            "example": 510
+          },
+          "streak": {
+            "type": "integer",
+            "description": "连续签到天数",
+            "example": 6
+          }
+        }
+      },
+      "PointsLog": {
+        "type": "object",
+        "description": "积分记录",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "type": {
+            "type": "string",
+            "description": "类型：sign_in/purchase/exchange/order_pay等",
+            "example": "sign_in"
+          },
+          "description": {
+            "type": "string",
+            "example": "每日签到奖励"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "积分变动数量（正数增加，负数减少）",
+            "example": 10
+          },
+          "balanceAfter": {
+            "type": "integer",
+            "description": "变动后余额",
+            "example": 510
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Coupon": {
+        "type": "object",
+        "description": "优惠券信息",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "新人专享优惠券"
+          },
+          "type": {
+            "type": "string",
+            "description": "类型：fixed（满减）/ percent（折扣）",
+            "example": "fixed"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double",
+            "description": "优惠金额或折扣比例",
+            "example": 50.00
+          },
+          "minAmount": {
+            "type": "number",
+            "format": "double",
+            "description": "最低消费金额",
+            "example": 100.00
+          },
+          "stock": {
+            "type": "integer",
+            "description": "剩余库存",
+            "example": 100
+          },
+          "perUserLimit": {
+            "type": "integer",
+            "description": "每人限领数量",
+            "example": 1
+          },
+          "scope": {
+            "type": "string",
+            "description": "适用范围：all/category/course",
+            "example": "all"
+          },
+          "expireDate": {
+            "type": "string",
+            "format": "date",
+            "description": "过期日期",
+            "example": "2025-12-31"
+          },
+          "status": {
+            "type": "string",
+            "example": "active"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UserCoupon": {
+        "type": "object",
+        "description": "用户已领取的优惠券",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "couponId": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "coupon": {
+            "$ref": "#/components/schemas/Coupon"
+          },
+          "status": {
+            "type": "string",
+            "description": "状态：unused/used/expired",
+            "example": "unused"
+          },
+          "claimedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "tags": ["认证模块"],
+        "summary": "密码登录",
+        "description": "使用账号密码进行登录，返回JWT Token和用户信息",
+        "operationId": "login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/LoginResponse"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "token": "eyJhbGciOiJIUzI1NiJ9...",
+                    "refreshToken": "eyJhbGciOiJIUzI1NiJ9...",
+                    "user": {
+                      "id": 1,
+                      "username": "testuser",
+                      "phone": "138****8000",
+                      "avatar": "https://example.com/avatar.jpg",
+                      "role": "user"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "账号或密码错误",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "账号或密码错误", "data": null }
+              }
+            }
+          },
+          "401": {
+            "description": "账号已被禁用",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 401, "message": "账号已被禁用", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login/sms": {
+      "post": {
+        "tags": ["认证模块"],
+        "summary": "短信验证码登录",
+        "description": "使用手机号和短信验证码登录",
+        "operationId": "loginBySms",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsLoginDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/LoginResponse"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "验证码错误或手机号未注册",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "验证码错误", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/send-code": {
+      "post": {
+        "tags": ["认证模块"],
+        "summary": "发送短信验证码",
+        "description": "向指定手机号发送验证码，scene为login时用于登录，为register时用于注册",
+        "operationId": "sendCode",
+        "parameters": [
+          {
+            "name": "phone",
+            "in": "query",
+            "required": true,
+            "description": "手机号",
+            "schema": {
+              "type": "string",
+              "example": "13800138000"
+            }
+          },
+          {
+            "name": "scene",
+            "in": "query",
+            "required": false,
+            "description": "场景：login=登录，register=注册",
+            "schema": {
+              "type": "string",
+              "default": "login",
+              "enum": ["login", "register"],
+              "example": "login"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "验证码发送成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 200, "message": "验证码已发送", "data": null }
+              }
+            }
+          },
+          "400": {
+            "description": "发送失败（频繁发送等）",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "验证码发送过于频繁，请稍后再试", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": ["认证模块"],
+        "summary": "用户注册",
+        "description": "新用户注册，需要先通过send-code接口获取验证码",
+        "operationId": "register",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "注册成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 200, "message": "注册成功", "data": null }
+              }
+            }
+          },
+          "400": {
+            "description": "注册失败（验证码错误、手机号已注册、用户名已存在等）",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "该手机号已注册", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "tags": ["认证模块"],
+        "summary": "重置密码",
+        "description": "通过手机号验证码重置密码",
+        "operationId": "resetPassword",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "密码重置成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 200, "message": "密码重置成功", "data": null }
+              }
+            }
+          },
+          "400": {
+            "description": "重置失败",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "验证码错误", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["认证模块"],
+        "summary": "退出登录",
+        "description": "退出登录（当前为无状态实现，客户端清除Token即可）",
+        "operationId": "logout",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "退出成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 200, "message": "success", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/recommend": {
+      "get": {
+        "tags": ["课程模块"],
+        "summary": "获取推荐课程",
+        "description": "获取推荐课程列表，支持按热度、评分等类型筛选",
+        "operationId": "recommendCourses",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "description": "推荐类型：hot=热门，rating=高分，new=最新",
+            "schema": {
+              "type": "string",
+              "default": "hot",
+              "enum": ["hot", "rating", "new"],
+              "example": "hot"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "返回数量",
+            "schema": {
+              "type": "integer",
+              "default": 4,
+              "example": 4
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/Course" }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses": {
+      "get": {
+        "tags": ["课程模块"],
+        "summary": "课程列表",
+        "description": "分页查询课程列表，支持关键词搜索、分类筛选、难度筛选、排序",
+        "operationId": "listCourses",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "description": "搜索关键词（模糊匹配课程标题）",
+            "schema": { "type": "string", "example": "Java" }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "分类筛选",
+            "schema": { "type": "string", "example": "Java" }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "description": "难度筛选：beginner/intermediate/advanced",
+            "schema": { "type": "string", "enum": ["beginner", "intermediate", "advanced"], "example": "beginner" }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "排序方式：newest/hottest/rating",
+            "schema": { "type": "string", "enum": ["newest", "hottest", "rating"], "example": "hottest" }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "页码",
+            "schema": { "type": "integer", "default": 1, "example": 1 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "每页大小",
+            "schema": { "type": "integer", "default": 10, "example": 10 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            { "$ref": "#/components/schemas/PageResult" },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "list": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/components/schemas/Course" }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{id}": {
+      "get": {
+        "tags": ["课程模块"],
+        "summary": "课程详情",
+        "description": "获取单个课程的详细信息",
+        "operationId": "getCourseDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "课程ID",
+            "schema": { "type": "integer", "format": "int64", "example": 1 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": { "$ref": "#/components/schemas/Course" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "课程不存在",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 404, "message": "课程不存在", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{id}/chapters": {
+      "get": {
+        "tags": ["课程模块"],
+        "summary": "课程章节列表",
+        "description": "获取课程的章节目录，包含课时列表及用户学习进度（需登录）",
+        "operationId": "getCourseChapters",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "课程ID",
+            "schema": { "type": "integer", "format": "int64", "example": 1 }
+          }
+        ],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/Chapter" }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{id}/reviews": {
+      "get": {
+        "tags": ["课程模块"],
+        "summary": "课程评论列表",
+        "description": "分页获取课程的评论列表",
+        "operationId": "getCourseReviews",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "课程ID",
+            "schema": { "type": "integer", "format": "int64", "example": 1 }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "页码",
+            "schema": { "type": "integer", "default": 1 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "每页大小",
+            "schema": { "type": "integer", "default": 10 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            { "$ref": "#/components/schemas/PageResult" },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "list": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/components/schemas/Review" }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["课程模块"],
+        "summary": "提交课程评论",
+        "description": "为已购课程提交评论和评分，需要登录",
+        "operationId": "submitReview",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "课程ID",
+            "schema": { "type": "integer", "format": "int64", "example": 1 }
+          }
+        ],
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "评论提交成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 200, "message": "success", "data": null }
+              }
+            }
+          },
+          "400": {
+            "description": "提交失败（未购买课程、重复评论等）",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "您还没有购买该课程", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/learning/video/{lessonId}": {
+      "get": {
+        "tags": ["学习模块"],
+        "summary": "获取视频播放地址",
+        "description": "获取课时的视频URL和续播位置，需要登录。免费课时无需购买。",
+        "operationId": "getVideoUrl",
+        "parameters": [
+          {
+            "name": "lessonId",
+            "in": "path",
+            "required": true,
+            "description": "课时ID",
+            "schema": { "type": "integer", "format": "int64", "example": 1 }
+          }
+        ],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "videoUrl": { "type": "string", "description": "视频播放地址", "example": "https://example.com/video1.mp4" },
+                            "position": { "type": "integer", "description": "上次播放位置（秒）", "example": 120 },
+                            "duration": { "type": "integer", "description": "视频总时长（秒）", "example": 600 }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "未购买该课程",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 403, "message": "请先购买课程", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/learning/progress": {
+      "post": {
+        "tags": ["学习模块"],
+        "summary": "上报学习进度",
+        "description": "定时上报用户的学习进度（播放位置），需要登录",
+        "operationId": "reportProgress",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportProgressRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "进度上报成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "position": { "type": "integer", "description": "当前播放位置", "example": 120 },
+                            "completed": { "type": "boolean", "description": "是否已完成", "example": false }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/learning/progress/{courseId}": {
+      "get": {
+        "tags": ["学习模块"],
+        "summary": "获取课程学习进度",
+        "description": "获取用户在指定课程的整体学习进度，需要登录",
+        "operationId": "getProgress",
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "path",
+            "required": true,
+            "description": "课程ID",
+            "schema": { "type": "integer", "format": "int64", "example": 1 }
+          }
+        ],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": { "$ref": "#/components/schemas/LearningProgressResponse" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/learning/complete": {
+      "post": {
+        "tags": ["学习模块"],
+        "summary": "标记课时完成",
+        "description": "标记指定课时为已完成状态，需要登录",
+        "operationId": "completeLesson",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteLessonRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "标记成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "completed": { "type": "boolean", "example": true },
+                            "totalCompleted": { "type": "integer", "description": "已完成课时总数", "example": 11 },
+                            "progress": { "type": "integer", "description": "完成百分比", "example": 37 }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders": {
+      "post": {
+        "tags": ["订单模块"],
+        "summary": "创建订单",
+        "description": "为指定课程创建购买订单，支持使用优惠券，需要登录",
+        "operationId": "createOrder",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "订单创建成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": { "$ref": "#/components/schemas/CreateOrderResponse" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "创建失败（已购买、优惠券无效等）",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "您已购买过该课程", "data": null }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["订单模块"],
+        "summary": "订单列表",
+        "description": "分页查询当前用户的订单列表，可按状态筛选，需要登录",
+        "operationId": "listOrders",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "订单状态筛选：pending/paid/cancelled/refunded",
+            "schema": { "type": "string", "enum": ["pending", "paid", "cancelled", "refunded"], "example": "pending" }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "页码",
+            "schema": { "type": "integer", "default": 1 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "每页大小",
+            "schema": { "type": "integer", "default": 10 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            { "$ref": "#/components/schemas/PageResult" },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "list": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/components/schemas/Order" }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderNo}": {
+      "get": {
+        "tags": ["订单模块"],
+        "summary": "订单详情",
+        "description": "获取订单详细信息，需要登录",
+        "operationId": "getOrderDetail",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "orderNo",
+            "in": "path",
+            "required": true,
+            "description": "订单编号",
+            "schema": { "type": "string", "example": "ORD202401011234567890" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": { "$ref": "#/components/schemas/Order" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "订单不存在",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 404, "message": "订单不存在", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderNo}/cancel": {
+      "put": {
+        "tags": ["订单模块"],
+        "summary": "取消订单",
+        "description": "取消待支付状态的订单，需要登录",
+        "operationId": "cancelOrder",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "orderNo",
+            "in": "path",
+            "required": true,
+            "description": "订单编号",
+            "schema": { "type": "string", "example": "ORD202401011234567890" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "取消成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 200, "message": "success", "data": null }
+              }
+            }
+          },
+          "400": {
+            "description": "订单状态不允许取消（已支付/已取消等）",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "订单状态不允许取消", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderNo}/pay": {
+      "post": {
+        "tags": ["订单模块"],
+        "summary": "模拟支付",
+        "description": "开发环境模拟支付接口，将订单状态改为已支付（仅限开发调试使用）",
+        "operationId": "payOrder",
+        "parameters": [
+          {
+            "name": "orderNo",
+            "in": "path",
+            "required": true,
+            "description": "订单编号",
+            "schema": { "type": "string", "example": "ORD202401011234567890" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "支付成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 200, "message": "success", "data": null }
+              }
+            }
+          },
+          "400": {
+            "description": "支付失败（订单已支付或已取消）",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "订单状态异常", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderNo}/pay-status": {
+      "get": {
+        "tags": ["订单模块"],
+        "summary": "查询支付状态",
+        "description": "轮询查询订单的支付状态",
+        "operationId": "getPayStatus",
+        "parameters": [
+          {
+            "name": "orderNo",
+            "in": "path",
+            "required": true,
+            "description": "订单编号",
+            "schema": { "type": "string", "example": "ORD202401011234567890" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "properties": {
+                            "status": { "type": "string", "description": "支付状态：pending/paid/cancelled", "example": "paid" }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderNo}/refund": {
+      "post": {
+        "tags": ["订单模块"],
+        "summary": "申请退款",
+        "description": "为已支付订单申请退款（TODO: 尚未实现）",
+        "operationId": "refundOrder",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "orderNo",
+            "in": "path",
+            "required": true,
+            "description": "订单编号",
+            "schema": { "type": "string", "example": "ORD202401011234567890" }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "退款信息",
+                "properties": {
+                  "reason": { "type": "string", "description": "退款原因", "example": "课程内容不符合预期" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "退款申请已提交",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 200, "message": "success", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/user/profile": {
+      "get": {
+        "tags": ["用户模块"],
+        "summary": "获取个人资料",
+        "description": "获取当前登录用户的个人资料信息，需要登录",
+        "operationId": "getUserProfile",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": { "$ref": "#/components/schemas/UserProfileResponse" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["用户模块"],
+        "summary": "更新个人资料",
+        "description": "更新当前登录用户的用户名和头像，需要登录",
+        "operationId": "updateProfile",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 200, "message": "success", "data": null }
+              }
+            }
+          },
+          "400": {
+            "description": "更新失败（用户名已存在等）",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "用户名已存在", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/user/courses": {
+      "get": {
+        "tags": ["用户模块"],
+        "summary": "我的课程",
+        "description": "获取当前用户的课程列表，可按学习状态筛选，需要登录",
+        "operationId": "getMyCourses",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "学习状态：learning=学习中，completed=已完成",
+            "schema": {
+              "type": "string",
+              "default": "learning",
+              "enum": ["learning", "completed"],
+              "example": "learning"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/UserCourseItem" }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/points/center": {
+      "get": {
+        "tags": ["积分模块"],
+        "summary": "积分中心",
+        "description": "获取当前用户的积分余额、等级、签到状态等信息，需要登录",
+        "operationId": "getPointsCenter",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": { "$ref": "#/components/schemas/PointsCenterResponse" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/points/sign-in": {
+      "post": {
+        "tags": ["积分模块"],
+        "summary": "每日签到",
+        "description": "用户每日签到获取积分，每天只能签到一次，需要登录",
+        "operationId": "signIn",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "签到成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": { "$ref": "#/components/schemas/SignInResponse" }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "今日已签到",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "今日已签到", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/points/history": {
+      "get": {
+        "tags": ["积分模块"],
+        "summary": "积分记录",
+        "description": "分页查询当前用户的积分收支记录，需要登录",
+        "operationId": "getPointsHistory",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "description": "记录类型筛选：sign_in/purchase/exchange等",
+            "schema": { "type": "string", "example": "sign_in" }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "页码",
+            "schema": { "type": "integer", "default": 1 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "description": "每页大小",
+            "schema": { "type": "integer", "default": 10 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "allOf": [
+                            { "$ref": "#/components/schemas/PageResult" },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "list": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/components/schemas/PointsLog" }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/coupons/available": {
+      "get": {
+        "tags": ["优惠券模块"],
+        "summary": "可领取优惠券列表",
+        "description": "获取当前所有可领取的优惠券列表（公开接口，无需登录）",
+        "operationId": "getAvailableCoupons",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/Coupon" }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/coupons/{id}/claim": {
+      "post": {
+        "tags": ["优惠券模块"],
+        "summary": "领取优惠券",
+        "description": "领取指定优惠券，需要登录。每人有领取次数限制。",
+        "operationId": "claimCoupon",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "优惠券ID",
+            "schema": { "type": "integer", "format": "int64", "example": 1 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "领取成功",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 200, "message": "领取成功", "data": null }
+              }
+            }
+          },
+          "400": {
+            "description": "领取失败（库存不足、已达领取上限、已领取过等）",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/R" },
+                "example": { "code": 400, "message": "您已领取过该优惠券", "data": null }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/coupons/my": {
+      "get": {
+        "tags": ["优惠券模块"],
+        "summary": "我的优惠券",
+        "description": "获取当前用户已领取的优惠券列表，可按状态筛选，需要登录",
+        "operationId": "getMyCoupons",
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "状态筛选：unused=未使用，used=已使用，expired=已过期",
+            "schema": { "type": "string", "enum": ["unused", "used", "expired"], "example": "unused" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/R" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/UserCoupon" }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
